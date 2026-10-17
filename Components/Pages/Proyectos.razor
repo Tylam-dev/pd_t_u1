@@ -1,0 +1,115 @@
+@page "/"
+@rendermode InteractiveServer
+@inject ProyectoService Servicio
+
+<PageTitle>Proyectos de vivienda</PageTitle>
+
+<h2>@(proyecto.Id == 0 ? "Registrar proyecto" : $"Editar proyecto #{proyecto.Id}")</h2>
+
+<EditForm Model="proyecto" OnValidSubmit="GuardarAsync" FormName="formProyecto">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <label>Nombre</label>
+    <InputText @bind-Value="proyecto.Nombre" />
+
+    <label>Ubicación</label>
+    <InputText @bind-Value="proyecto.Ubicacion" />
+
+    <label>Fecha de apertura de ventas</label>
+    <InputDate @bind-Value="proyecto.FechaAperturaVentas" />
+
+    <label>Villas disponibles</label>
+    <InputNumber @bind-Value="proyecto.VillasDisponibles" />
+
+    <button type="submit">@(proyecto.Id == 0 ? "Crear" : "Guardar cambios")</button>
+    @if (proyecto.Id != 0)
+    {
+        <button type="button" @onclick="Cancelar">Cancelar</button>
+    }
+    <span class="ok">@mensaje</span>
+</EditForm>
+
+<h2>Proyectos registrados</h2>
+
+@if (proyectos.Count == 0)
+{
+    <p>No hay proyectos registrados.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Id</th><th>Nombre</th><th>Ubicación</th>
+                <th>Apertura de ventas</th><th>Villas disponibles</th><th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in proyectos)
+            {
+                <tr>
+                    <td>@p.Id</td>
+                    <td>@p.Nombre</td>
+                    <td>@p.Ubicacion</td>
+                    <td>@p.FechaAperturaVentas.ToString("dd/MM/yyyy")</td>
+                    <td>@p.VillasDisponibles</td>
+                    <td>
+                        <button @onclick="() => Editar(p)">Editar</button>
+                        <button @onclick="() => EliminarAsync(p.Id)">Eliminar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProyectoVivienda> proyectos = new();
+    private ProyectoVivienda proyecto = new();
+    private string mensaje = "";
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync() => proyectos = await Servicio.ListarAsync();
+
+    private async Task GuardarAsync()
+    {
+        if (proyecto.Id == 0)
+        {
+            await Servicio.CrearAsync(proyecto);
+            mensaje = "Proyecto creado.";
+        }
+        else
+        {
+            await Servicio.ActualizarAsync(proyecto);
+            mensaje = "Proyecto actualizado.";
+        }
+        proyecto = new();
+        await CargarAsync();
+    }
+
+    private void Editar(ProyectoVivienda p)
+    {
+        // Copia para no modificar la fila de la lista hasta guardar.
+        proyecto = new ProyectoVivienda
+        {
+            Id = p.Id,
+            Nombre = p.Nombre,
+            Ubicacion = p.Ubicacion,
+            FechaAperturaVentas = p.FechaAperturaVentas,
+            VillasDisponibles = p.VillasDisponibles
+        };
+        mensaje = "";
+    }
+
+    private void Cancelar() { proyecto = new(); mensaje = ""; }
+
+    private async Task EliminarAsync(int id)
+    {
+        await Servicio.EliminarAsync(id);
+        mensaje = "Proyecto eliminado.";
+        if (proyecto.Id == id) proyecto = new();
+        await CargarAsync();
+    }
+}
